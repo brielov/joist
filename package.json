@@ -1,0 +1,59 @@
+{
+  "name": "joist",
+  "version": "0.1.0",
+  "description": "A type-safe block document spec for news publishing bodies.",
+  "keywords": [
+    "blocks",
+    "document",
+    "llm",
+    "publishing",
+    "schema",
+    "typescript"
+  ],
+  "homepage": "https://github.com/brielov/joist#readme",
+  "bugs": "https://github.com/brielov/joist/issues",
+  "license": "MIT",
+  "author": "Gabriel Vaquer <brielov@icloud.com>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/brielov/joist.git"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "module": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint",
+    "format": "oxfmt"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "oxfmt": "^0.55.0",
+    "oxlint": "^1.70.0",
+    "oxlint-tsgolint": "^0.23.0"
+  },
+  "peerDependencies": {
+    "typescript": "^5"
+  },
+  "peerDependenciesMeta": {
+    "typescript": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "bun": ">=1.2.0"
+  }
+}
