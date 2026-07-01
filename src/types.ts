@@ -45,6 +45,7 @@ export type BuiltInBlock =
   | EmbedBlock
   | TableBlock
   | ChartBlock
+  | MapBlock
   | PollBlock
   | RelatedLinksBlock
   | FootnotesBlock
@@ -343,6 +344,58 @@ export type ScatterChartBlock = ChartBase & {
 };
 
 export type ChartBlock = CartesianChartBlock | ProportionalChartBlock | ScatterChartBlock;
+
+export type MapPosition = {
+  latitude: number;
+  longitude: number;
+};
+
+export type MapBounds = {
+  north: number;
+  south: number;
+  east: number;
+  west: number;
+};
+
+export type MapLinePath = [MapPosition, MapPosition, ...MapPosition[]];
+export type MapPolygonRing = [MapPosition, MapPosition, MapPosition, ...MapPosition[]];
+export type MapPolygonRings = [MapPolygonRing, ...MapPolygonRing[]];
+
+export type MapFeatureBase = {
+  id: Nullable<string>;
+  label: Nullable<string>;
+  description: Nullable<Inline[]>;
+  properties: JsonObject;
+};
+
+export type MapPointFeature = MapFeatureBase & {
+  kind: "point";
+  position: MapPosition;
+};
+
+export type MapLineFeature = MapFeatureBase & {
+  kind: "line";
+  path: MapLinePath;
+};
+
+export type MapPolygonFeature = MapFeatureBase & {
+  kind: "polygon";
+  rings: MapPolygonRings;
+};
+
+export type MapFeature = MapPointFeature | MapLineFeature | MapPolygonFeature;
+export type MapFeatures = [MapFeature, ...MapFeature[]];
+
+export type MapBlock = BlockBase & {
+  type: "map";
+  title: Nullable<string>;
+  caption: Nullable<Inline[]>;
+  center: Nullable<MapPosition>;
+  zoom: Nullable<number>;
+  bounds: Nullable<MapBounds>;
+  features: MapFeatures;
+  source: Nullable<string>;
+};
 
 export type PollSelection =
   | {

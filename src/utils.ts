@@ -8,6 +8,7 @@ import type {
   HeadingBlock,
   Inline,
   ListBlock,
+  MapBlock,
   ReferenceMark,
   TableBlock,
 } from "./types.ts";
@@ -25,6 +26,7 @@ export type TextExtractionOptions = {
   includeFootnotes?: boolean;
   includeEditorialNotes?: boolean;
   includeCode?: boolean;
+  includeMaps?: boolean;
 };
 
 export type ExcerptOptions = TextExtractionOptions & {
@@ -52,6 +54,7 @@ export type ContentStats = {
   images: number;
   tables: number;
   charts: number;
+  maps: number;
   polls: number;
   footnotes: number;
 };
@@ -142,7 +145,8 @@ export function estimateReadingTime<CustomBlocks extends CustomBlockRegistry>(
   const wordsPerMinute = options.wordsPerMinute ?? 225;
   const words = countWords(document, options);
   const textMinutes = words / wordsPerMinute;
-  const mediaCount = getContentStats(document).embeds + getContentStats(document).images;
+  const stats = getContentStats(document);
+  const mediaCount = stats.embeds + stats.images + stats.maps;
 
   return {
     words,
@@ -163,6 +167,7 @@ export function getContentStats<CustomBlocks extends CustomBlockRegistry>(
     images: 0,
     tables: 0,
     charts: 0,
+    maps: 0,
     polls: 0,
     footnotes: 0,
   };
@@ -175,6 +180,7 @@ export function getContentStats<CustomBlocks extends CustomBlockRegistry>(
     if (block.type === "gallery") stats.images += block.images.length;
     if (block.type === "table") stats.tables += 1;
     if (block.type === "chart") stats.charts += 1;
+    if (block.type === "map") stats.maps += 1;
     if (block.type === "poll") stats.polls += 1;
     if (block.type === "footnotes") stats.footnotes += block.footnotes.length;
   }
@@ -313,6 +319,7 @@ function isBuiltInBlock(block: unknown): block is BuiltInBlock {
     case "embed":
     case "table":
     case "chart":
+    case "map":
     case "poll":
     case "relatedLinks":
     case "footnotes":
@@ -368,6 +375,11 @@ function blockText(block: BuiltInBlock, options: TextExtractionOptions): string 
       return options.includeCaptions === true && block.caption !== null
         ? inlineText(block.caption)
         : "";
+    case "map":
+      if (options.includeMaps === true) return mapText(block);
+      return options.includeCaptions === true && block.caption !== null
+        ? inlineText(block.caption)
+        : "";
     case "poll":
       return [
         block.question,
@@ -413,6 +425,8 @@ function inlineGroups(block: BuiltInBlock): Inline[][] {
     case "embed":
     case "chart":
       return block.caption === null ? [] : [block.caption];
+    case "map":
+      return mapInlineGroups(block);
     case "poll":
       return [];
     case "table":
@@ -454,6 +468,29 @@ function tableInlineGroups(block: TableBlock): Inline[][] {
     for (const cell of row.cells) groups.push(cell.content);
   }
   if (block.caption !== null) groups.push(block.caption);
+  return groups;
+}
+
+function mapText(block: MapBlock): string {
+  return [
+    block.title ?? "",
+    block.caption === null ? "" : inlineText(block.caption),
+    ...block.features.map((feature) =>
+      [feature.label ?? "", feature.description === null ? "" : inlineText(feature.description)]
+        .filter(Boolean)
+        .join("\n"),
+    ),
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+function mapInlineGroups(block: MapBlock): Inline[][] {
+  const groups: Inline[][] = [];
+  if (block.caption !== null) groups.push(block.caption);
+  for (const feature of block.features) {
+    if (feature.description !== null) groups.push(feature.description);
+  }
   return groups;
 }
 

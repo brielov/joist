@@ -21,8 +21,17 @@ import type {
   Inline,
   InlineCodeSpan,
   InstagramEmbedBlock,
+  JsonObject,
   ListBlock,
   ListItem,
+  MapBlock,
+  MapBounds,
+  MapFeature,
+  MapFeatures,
+  MapLinePath,
+  MapPolygonRing,
+  MapPolygonRings,
+  MapPosition,
   OrderedListBlock,
   Mark,
   MediaCredit,
@@ -115,6 +124,34 @@ type ScatterChartInput = AxisChartOptions & {
   }[];
 };
 type ChartInput = CartesianChartInput | ProportionalChartInput | ScatterChartInput;
+type MapFeatureBaseInput = {
+  readonly id?: Nullish<string>;
+  readonly label?: Nullish<string>;
+  readonly description?: Nullish<readonly Inline[]>;
+  readonly properties?: Nullish<JsonObject>;
+};
+type MapPointFeatureInput = MapFeatureBaseInput & {
+  readonly kind: "point";
+  readonly position: MapPosition;
+};
+type MapLineFeatureInput = MapFeatureBaseInput & {
+  readonly kind: "line";
+  readonly path: readonly MapPosition[];
+};
+type MapPolygonFeatureInput = MapFeatureBaseInput & {
+  readonly kind: "polygon";
+  readonly rings: readonly (readonly MapPosition[])[];
+};
+type MapFeatureInput = MapPointFeatureInput | MapLineFeatureInput | MapPolygonFeatureInput;
+type MapInput = BlockOptions & {
+  readonly title?: Nullish<string>;
+  readonly caption?: Nullish<readonly Inline[]>;
+  readonly center?: Nullish<MapPosition>;
+  readonly zoom?: Nullish<number>;
+  readonly bounds?: Nullish<MapBounds>;
+  readonly features: readonly MapFeatureInput[];
+  readonly source?: Nullish<string>;
+};
 type EmbedOptions = BlockOptions & {
   readonly title?: Nullish<string>;
   readonly caption?: Nullish<readonly Inline[]>;
@@ -498,6 +535,23 @@ export function chart(input: ChartInput): ChartBlock {
   };
 }
 
+export function map(input: MapInput): MapBlock {
+  if (input.zoom !== undefined && input.zoom !== null) {
+    assertNonNegativeFinite(input.zoom, "Map zoom must be a non-negative finite number.");
+  }
+  return {
+    type: "map",
+    ...blockBase(input),
+    title: input.title ?? null,
+    caption: normalizeInlineArray(input.caption),
+    center: normalizeMapPosition(input.center),
+    zoom: input.zoom ?? null,
+    bounds: normalizeMapBounds(input.bounds),
+    features: normalizeMapFeatures(input.features),
+    source: input.source ?? null,
+  };
+}
+
 export function poll(input: PollInput): PollBlock {
   assertNonEmpty(input.options, "Polls must include at least one option.");
   const optionIds = new Set<string>();
@@ -659,6 +713,125 @@ function normalizeAxis(axis: Nullish<ChartAxisInput>): ChartAxis | null {
   return { label: axis.label ?? null, unit: axis.unit ?? null };
 }
 
+function normalizeMapFeatures(features: readonly MapFeatureInput[]): MapFeatures {
+  assertNonEmpty(features, "Maps must include at least one feature.");
+  return features.map((feature) => normalizeMapFeature(feature)) as MapFeatures;
+}
+
+function normalizeMapFeature(feature: MapFeatureInput): MapFeature {
+  const base = {
+    id: feature.id ?? null,
+    label: feature.label ?? null,
+    description: normalizeInlineArray(feature.description),
+    properties: normalizeJsonObject(feature.properties),
+  };
+
+  switch (feature.kind) {
+    case "point":
+      return {
+        ...base,
+        kind: "point",
+        position: normalizeRequiredMapPosition(feature.position),
+      };
+    case "line":
+      return {
+        ...base,
+        kind: "line",
+        path: normalizeMapLinePath(feature.path),
+      };
+    case "polygon":
+      return {
+        ...base,
+        kind: "polygon",
+        rings: normalizeMapPolygonRings(feature.rings),
+      };
+    default:
+      throw new TypeError("Unsupported map feature kind.");
+  }
+}
+
+function normalizeMapPosition(position: Nullish<MapPosition>): MapPosition | null {
+  if (position == null) return null;
+  assertLatitude(position.latitude);
+  assertLongitude(position.longitude);
+  return { latitude: position.latitude, longitude: position.longitude };
+}
+
+function normalizeRequiredMapPosition(position: MapPosition): MapPosition {
+  assertLatitude(position.latitude);
+  assertLongitude(position.longitude);
+  return { latitude: position.latitude, longitude: position.longitude };
+}
+
+function normalizeMapLinePath(path: readonly MapPosition[]): MapLinePath {
+  assertMinLength(path, 2, "Map line features must include at least two positions.");
+  return path.map((position) => normalizeRequiredMapPosition(position)) as MapLinePath;
+}
+
+function normalizeMapPolygonRings(rings: readonly (readonly MapPosition[])[]): MapPolygonRings {
+  assertNonEmpty(rings, "Map polygon features must include at least one ring.");
+  return rings.map((ring) => normalizeMapRing(ring)) as MapPolygonRings;
+}
+
+function normalizeMapRing(ring: readonly MapPosition[]): MapPolygonRing {
+  assertMinLength(ring, 3, "Map polygon rings must include at least three positions.");
+  const normalized = ring.map((position) => normalizeRequiredMapPosition(position));
+  const first = normalized[0];
+  const last = normalized[normalized.length - 1];
+  const withoutRepeatedClosingPosition =
+    first !== undefined && last !== undefined && sameMapPosition(first, last)
+      ? normalized.slice(0, -1)
+      : normalized;
+  assertMinLength(
+    withoutRepeatedClosingPosition,
+    3,
+    "Map polygon rings must include at least three unique positions.",
+  );
+  assertMinDistinctMapPositions(
+    withoutRepeatedClosingPosition,
+    3,
+    "Map polygon rings must include at least three unique positions.",
+  );
+  return withoutRepeatedClosingPosition as MapPolygonRing;
+}
+
+function normalizeJsonObject(input: Nullish<JsonObject>): JsonObject {
+  if (input == null) return {};
+  return { ...input };
+}
+
+function sameMapPosition(a: MapPosition, b: MapPosition): boolean {
+  return a.latitude === b.latitude && a.longitude === b.longitude;
+}
+
+function assertMinDistinctMapPositions(
+  positions: readonly MapPosition[],
+  minimum: number,
+  message: string,
+): void {
+  const distinct = new Set(
+    positions.map((position) => `${position.latitude}:${position.longitude}`),
+  );
+  if (distinct.size < minimum) throw new RangeError(message);
+}
+
+function normalizeMapBounds(bounds: Nullish<MapBounds>): MapBounds | null {
+  if (bounds == null) return null;
+  assertLatitude(bounds.north);
+  assertLatitude(bounds.south);
+  assertLongitude(bounds.east);
+  assertLongitude(bounds.west);
+  if (bounds.south > bounds.north) {
+    throw new RangeError("Map bounds south cannot be greater than north.");
+  }
+  return {
+    north: bounds.north,
+    south: bounds.south,
+    east: bounds.east,
+    west: bounds.west,
+  };
+}
+
 function normalizePollSelection(selection: PollSelection | undefined): PollSelection {
   if (selection === undefined) return { kind: "single" };
   if (selection.kind === "single") return { kind: "single" };
@@ -694,10 +867,30 @@ function assertNonEmpty<T>(items: readonly T[], message: string): void {
   if (items.length === 0) throw new RangeError(message);
 }
 
+function assertMinLength<T>(items: readonly T[], minimum: number, message: string): void {
+  if (items.length < minimum) throw new RangeError(message);
+}
+
 function assertPositiveInteger(value: number, message: string): void {
   if (!Number.isInteger(value) || value <= 0) throw new RangeError(message);
 }
 
 function assertNonNegativeInteger(value: number, message: string): void {
   if (!Number.isInteger(value) || value < 0) throw new RangeError(message);
+}
+
+function assertNonNegativeFinite(value: number, message: string): void {
+  if (!Number.isFinite(value) || value < 0) throw new RangeError(message);
+}
+
+function assertLatitude(value: number): void {
+  if (!Number.isFinite(value) || value < -90 || value > 90) {
+    throw new RangeError("Map latitude must be a finite number between -90 and 90.");
+  }
+}
+
+function assertLongitude(value: number): void {
+  if (!Number.isFinite(value) || value < -180 || value > 180) {
+    throw new RangeError("Map longitude must be a finite number between -180 and 180.");
+  }
 }

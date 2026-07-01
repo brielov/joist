@@ -17,6 +17,7 @@ import {
   getTableOfContents,
   heading,
   image,
+  map,
   p,
   poll,
   reference,
@@ -55,6 +56,18 @@ test("extracts text, excerpts, reading time, and stats", () => {
         { id: "lee", label: "Thomas Lee" },
       ],
     }),
+    map({
+      title: "Polling places",
+      caption: [text("Map caption")],
+      features: [
+        {
+          kind: "point",
+          position: { latitude: 40.7128, longitude: -74.006 },
+          label: "City Hall",
+          description: [text("Open until 7 p.m.")],
+        },
+      ],
+    }),
     youtube({ videoId: "abc" }),
   ]);
 
@@ -64,17 +77,19 @@ test("extracts text, excerpts, reading time, and stats", () => {
   expect(getPlainText(article, { includeTables: true, includeEditorialNotes: true })).toContain(
     "Table words",
   );
+  expect(getPlainText(article, { includeMaps: true })).toContain("City Hall");
   expect(getExcerpt(article, { includeLeadHeading: false, maxWords: 3 })).toBe("One two three");
   expect(estimateReadingTime(article, { wordsPerMinute: 100 })).toMatchObject({
     words: 14,
     minutes: 1,
-    mediaCount: 1,
+    mediaCount: 2,
   });
   expect(getContentStats(article)).toMatchObject({
-    blocks: 6,
+    blocks: 7,
     headings: 1,
     embeds: 1,
     tables: 1,
+    maps: 1,
     polls: 1,
   });
 });

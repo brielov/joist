@@ -10,7 +10,7 @@ joist is not published to npm. Install it directly from GitHub and pin to a
 tag:
 
 ```sh
-bun add github:brielov/joist#v0.1.0
+bun add github:brielov/joist#v0.2.0
 ```
 
 You can also track `main`, but pinning to a tag is recommended:
@@ -208,6 +208,53 @@ chart({
 
 The builder rejects empty chart data and cartesian series whose value counts do
 not match the label count.
+
+## Maps
+
+Maps store portable geometry data, not provider configuration. Renderers decide
+how to draw the base map and layers.
+
+```ts
+import { map } from "joist";
+
+map({
+  title: "Parade route",
+  center: { latitude: 40.7128, longitude: -74.006 },
+  zoom: 12,
+  features: [
+    {
+      kind: "point",
+      position: { latitude: 40.7128, longitude: -74.006 },
+      label: "Start",
+    },
+    {
+      kind: "line",
+      path: [
+        { latitude: 40.7128, longitude: -74.006 },
+        { latitude: 40.7306, longitude: -73.9352 },
+      ],
+      label: "Route",
+    },
+    {
+      kind: "polygon",
+      rings: [
+        [
+          { latitude: 40.72, longitude: -74.01 },
+          { latitude: 40.72, longitude: -74 },
+          { latitude: 40.71, longitude: -74 },
+        ],
+      ],
+      label: "Viewing area",
+    },
+  ],
+});
+```
+
+Point, line, and polygon features cover locations, routes, and areas. Feature
+`properties` can carry app-specific JSON metadata without tying the document to
+a proprietary map API. Polygon rings close implicitly. Use `bounds` when the
+initial viewport should fit the geography; renderers should prefer `bounds`
+over `center`/`zoom` when both are present.
 
 ## Polls
 

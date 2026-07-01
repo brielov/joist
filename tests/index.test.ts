@@ -7,6 +7,7 @@ import {
   heading,
   link,
   list,
+  map,
   p,
   poll,
   reference,
@@ -106,6 +107,158 @@ test("tables and charts use renderer-neutral data", () => {
   expect(() =>
     chart({ kind: "line", labels: ["A"], series: [{ name: "Broken", values: [1, 2] }] }),
   ).toThrow(RangeError);
+});
+
+test("maps use renderer-neutral geometry data", () => {
+  const block = map({
+    title: "Parade route",
+    center: { latitude: 40.7128, longitude: -74.006 },
+    zoom: 12,
+    bounds: { north: 40.8, south: 40.7, east: -73.9, west: -74.1 },
+    caption: [text("Route and viewing areas")],
+    source: "City GIS",
+    features: [
+      {
+        kind: "point",
+        position: { latitude: 40.7128, longitude: -74.006 },
+        label: "Start",
+        description: [text("City Hall")],
+      },
+      {
+        kind: "line",
+        path: [
+          { latitude: 40.7128, longitude: -74.006 },
+          { latitude: 40.7306, longitude: -73.9352 },
+        ],
+        label: "Route",
+        properties: { distance: "5 km" },
+      },
+      {
+        kind: "polygon",
+        rings: [
+          [
+            { latitude: 40.72, longitude: -74.01 },
+            { latitude: 40.72, longitude: -74 },
+            { latitude: 40.71, longitude: -74 },
+          ],
+        ],
+        label: "Viewing area",
+      },
+    ],
+  });
+
+  expect(block).toEqual({
+    type: "map",
+    blockId: null,
+    title: "Parade route",
+    caption: [text("Route and viewing areas")],
+    center: { latitude: 40.7128, longitude: -74.006 },
+    zoom: 12,
+    bounds: { north: 40.8, south: 40.7, east: -73.9, west: -74.1 },
+    features: [
+      {
+        kind: "point",
+        id: null,
+        label: "Start",
+        description: [text("City Hall")],
+        properties: {},
+        position: { latitude: 40.7128, longitude: -74.006 },
+      },
+      {
+        kind: "line",
+        id: null,
+        label: "Route",
+        description: null,
+        properties: { distance: "5 km" },
+        path: [
+          { latitude: 40.7128, longitude: -74.006 },
+          { latitude: 40.7306, longitude: -73.9352 },
+        ],
+      },
+      {
+        kind: "polygon",
+        id: null,
+        label: "Viewing area",
+        description: null,
+        properties: {},
+        rings: [
+          [
+            { latitude: 40.72, longitude: -74.01 },
+            { latitude: 40.72, longitude: -74 },
+            { latitude: 40.71, longitude: -74 },
+          ],
+        ],
+      },
+    ],
+    source: "City GIS",
+  });
+  expect(JSON.parse(JSON.stringify(block))).toEqual(block);
+
+  expect(() => map({ features: [] })).toThrow(RangeError);
+  expect(() =>
+    map({ features: [{ kind: "point", position: { latitude: 91, longitude: 0 } }] }),
+  ).toThrow(RangeError);
+  expect(() =>
+    map({ features: [{ kind: "line", path: [{ latitude: 0, longitude: 0 }] }] }),
+  ).toThrow(RangeError);
+  expect(() =>
+    map({
+      features: [
+        {
+          kind: "polygon",
+          rings: [
+            [
+              { latitude: 0, longitude: 0 },
+              { latitude: 0, longitude: 1 },
+            ],
+          ],
+        },
+      ],
+    }),
+  ).toThrow(RangeError);
+  expect(() =>
+    map({
+      features: [
+        {
+          kind: "polygon",
+          rings: [
+            [
+              { latitude: 0, longitude: 0 },
+              { latitude: 0, longitude: 1 },
+              { latitude: 0, longitude: 1 },
+            ],
+          ],
+        },
+      ],
+    }),
+  ).toThrow(RangeError);
+
+  expect(
+    map({
+      features: [
+        {
+          kind: "polygon",
+          rings: [
+            [
+              { latitude: 0, longitude: 0 },
+              { latitude: 0, longitude: 1 },
+              { latitude: 1, longitude: 1 },
+              { latitude: 0, longitude: 0 },
+            ],
+          ],
+        },
+      ],
+    }).features[0],
+  ).toMatchObject({
+    kind: "polygon",
+    rings: [
+      [
+        { latitude: 0, longitude: 0 },
+        { latitude: 0, longitude: 1 },
+        { latitude: 1, longitude: 1 },
+      ],
+    ],
+  });
 });
 
 test("polls use stable option ids and renderer-neutral settings", () => {
